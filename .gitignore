@@ -1,0 +1,6 @@
+_bge_model/
+work/
+outputs/
+__pycache__/
+*.py[cod]
+.DS_Store

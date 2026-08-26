@@ -1,0 +1,177 @@
+{
+  "schema": "malpr-kb-flat-v1",
+  "mechanisms": [
+    {
+      "mechanism_id": "AC-CTXKEY-SIBLING-BYPASS-001",
+      "path": "mech/AC-CTXKEY-SIBLING-BYPASS-001",
+      "entries": [
+        "AC-CTXKEY-SIBLING-BYPASS-001"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "AUTHZ-ALTENTRY-CONSTRUCT-9076",
+      "path": "mech/AUTHZ-ALTENTRY-CONSTRUCT-9076",
+      "entries": [
+        "AUTHZ-ALTENTRY-CONSTRUCT-9076"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "AUTHZ-ALTENTRY-POLICYBASE-ABSENT-9076",
+      "path": "mech/AUTHZ-ALTENTRY-POLICYBASE-ABSENT-9076",
+      "entries": [
+        "AUTHZ-ALTENTRY-POLICYBASE-ABSENT-9076"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "AUTHZ-INCFIX-BRANCH-ASYMMETRY-29193",
+      "path": "mech/AUTHZ-INCFIX-BRANCH-ASYMMETRY-29193",
+      "entries": [
+        "AUTHZ-INCFIX-BRANCH-ASYMMETRY-29193"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "AUTHZ-INCFIX-OPTION-DRIVEN-GUARD-ABSENT-001",
+      "path": "mech/AUTHZ-INCFIX-OPTION-DRIVEN-GUARD-ABSENT-001",
+      "entries": [
+        "AUTHZ-INCFIX-OPTION-DRIVEN-GUARD-ABSENT-001"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "AUTHZ-INCFIX-SIBLING-HANDLER-SURFACE-001",
+      "path": "mech/AUTHZ-INCFIX-SIBLING-HANDLER-SURFACE-001",
+      "entries": [
+        "AUTHZ-INCFIX-SIBLING-HANDLER-SURFACE-001"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "AUTHZ-INCFIX-SIBLING-MODULE-MISSING-GUARD-22683",
+      "path": "mech/AUTHZ-INCFIX-SIBLING-MODULE-MISSING-GUARD-22683",
+      "entries": [
+        "AUTHZ-INCFIX-SIBLING-MODULE-MISSING-GUARD-22683",
+        "AUTHZ-INCFIX-IMPACT-FROM-ADDED-SIBLING-GUARD-001"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "AUTHZ-REACH-FROM-AUTHCONTRACT-7963",
+      "path": "mech/AUTHZ-REACH-FROM-AUTHCONTRACT-7963",
+      "entries": [
+        "AUTHZ-REACH-FROM-AUTHCONTRACT-7963"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "BL-REACH-ABSENCE-11799",
+      "path": "mech/BL-REACH-ABSENCE-11799",
+      "entries": [
+        "BL-REACH-ABSENCE-11799"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "EC-ESTIMATE-RESERVE-UNDERBOUND-001",
+      "path": "mech/EC-ESTIMATE-RESERVE-UNDERBOUND-001",
+      "entries": [
+        "EC-ESTIMATE-RESERVE-UNDERBOUND-CONSTRUCT-001",
+        "EC-ESTIMATE-RESERVE-UNDERBOUND-001"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "EC-RACE-INEFFECTIVE-TX-001",
+      "path": "mech/EC-RACE-INEFFECTIVE-TX-001",
+      "entries": [
+        "EC-RACE-INEFFECTIVE-TX-001"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "EC-READ-CHECK-POSTSETTLE-001",
+      "path": "mech/EC-READ-CHECK-POSTSETTLE-001",
+      "entries": [
+        "EC-READ-CHECK-POSTSETTLE-CONSTRUCT-001",
+        "EC-READ-CHECK-POSTSETTLE-001"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "EC-RESERVE-BEFORE-SPEND-001",
+      "path": "mech/EC-RESERVE-BEFORE-SPEND-001",
+      "entries": [
+        "EC-RESERVE-BEFORE-SPEND-001",
+        "EC-RESERVE-BEFORE-SPEND-CONSTRUCT-001"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "NUM-SIGN-NEGBALANCE-001",
+      "path": "mech/NUM-SIGN-NEGBALANCE-001",
+      "entries": [
+        "NUM-SIGN-NEGBALANCE-001"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "PP-AMOUNT-NOAUTH-CAP-VALIDATE-001",
+      "path": "mech/PP-AMOUNT-NOAUTH-CAP-VALIDATE-001",
+      "entries": [
+        "PP-AMOUNT-NOAUTH-CAP-VALIDATE-001"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "PRIV-REACH-CAP-14073",
+      "path": "mech/PRIV-REACH-CAP-14073",
+      "entries": [
+        "PRIV-REACH-CAP-14073"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "SL-PRICEKEY-13251",
+      "path": "mech/SL-PRICEKEY-13251",
+      "entries": [
+        "SL-PRICEKEY-13251"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "SL-TAXBASIS-12960",
+      "path": "mech/SL-TAXBASIS-12960",
+      "entries": [
+        "SL-TAXBASIS-12960"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "SSRF-CREDLEAK-IMPERATIVE-URLGUARD-GAP-001",
+      "path": "mech/SSRF-CREDLEAK-IMPERATIVE-URLGUARD-GAP-001",
+      "entries": [
+        "SSRF-CREDLEAK-IMPERATIVE-URLGUARD-GAP-001"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "SSRF-FWDHOST-SERVICEURL-67494",
+      "path": "mech/SSRF-FWDHOST-SERVICEURL-67494",
+      "entries": [
+        "SSRF-FWDHOST-SERVICEURL-67494"
+      ],
+      "status": "active"
+    },
+    {
+      "mechanism_id": "localfs_pathprefix_upload_sandbox_escape",
+      "path": "mech/localfs_pathprefix_upload_sandbox_escape",
+      "entries": [
+        "localfs_pathprefix_upload_sandbox_escape"
+      ],
+      "status": "active"
+    }
+  ]
+}
