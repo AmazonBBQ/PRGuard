@@ -1,0 +1,109 @@
+diff --git a/src/Core/Checkout/DependencyInjection/order.xml b/src/Core/Checkout/DependencyInjection/order.xml
+index e06846f1f11..2837cd0c3da 100644
+--- a/src/Core/Checkout/DependencyInjection/order.xml
++++ b/src/Core/Checkout/DependencyInjection/order.xml
+@@ -132,6 +132,7 @@
+         <service id="Shopware\Core\Checkout\Order\SalesChannel\CancelOrderRoute" public="true">
+             <argument type="service" id="Shopware\Core\Checkout\Order\SalesChannel\OrderService"/>
+             <argument type="service" id="order.repository"/>
++            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+         </service>
+ 
+         <service id="Shopware\Core\Checkout\Order\SalesChannel\SetPaymentOrderRoute" public="true">
+diff --git a/src/Core/Checkout/Order/OrderException.php b/src/Core/Checkout/Order/OrderException.php
+index d0c42dc8850..28466d822a6 100644
+--- a/src/Core/Checkout/Order/OrderException.php
++++ b/src/Core/Checkout/Order/OrderException.php
+@@ -27,6 +27,7 @@ class OrderException extends HttpException
+     final public const ORDER_ORDER_ALREADY_PAID_CODE = 'CHECKOUT__ORDER_ORDER_ALREADY_PAID';
+     final public const ORDER_CAN_NOT_RECALCULATE_LIVE_VERSION_CODE = 'CHECKOUT__ORDER_CAN_NOT_RECALCULATE_LIVE_VERSION';
+     final public const ORDER_PAYMENT_METHOD_NOT_CHANGEABLE_CODE = 'CHECKOUT__ORDER_PAYMENT_METHOD_NOT_CHANGEABLE';
++    final public const ORDER_NOT_CANCELLABLE_CODE = 'CHECKOUT__ORDER_NOT_CANCELLABLE';
+     final public const ORDER_CUSTOMER_NOT_LOGGED_IN = 'CHECKOUT__ORDER_CUSTOMER_NOT_LOGGED_IN';
+     final public const ORDER_CUSTOMER_ADDRESS_NOT_FOUND = 'CHECKOUT__ORDER_CUSTOMER_ADDRESS_NOT_FOUND';
+     final public const ORDER_INVALID_ORDER_ADDRESS_MAPPING = 'CHECKOUT__INVALID_ORDER_ADDRESS_MAPPING';
+@@ -107,6 +108,15 @@ class OrderException extends HttpException
+         );
+     }
+ 
++    public static function orderNotCancellable(): self
++    {
++        return new self(
++            Response::HTTP_FORBIDDEN,
++            self::ORDER_NOT_CANCELLABLE_CODE,
++            'Order cannot be cancelled.'
++        );
++    }
++
+     public static function orderNotFound(string $orderId): self
+     {
+         return new self(
+diff --git a/src/Core/Checkout/Order/SalesChannel/CancelOrderRoute.php b/src/Core/Checkout/Order/SalesChannel/CancelOrderRoute.php
+index c7dfc9457ad..8f38ea5cce8 100644
+--- a/src/Core/Checkout/Order/SalesChannel/CancelOrderRoute.php
++++ b/src/Core/Checkout/Order/SalesChannel/CancelOrderRoute.php
+@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
+ use Shopware\Core\Framework\Routing\StoreApiRouteScope;
+ use Shopware\Core\PlatformRequest;
+ use Shopware\Core\System\SalesChannel\SalesChannelContext;
++use Shopware\Core\System\SystemConfig\SystemConfigService;
+ use Symfony\Component\HttpFoundation\ParameterBag;
+ use Symfony\Component\HttpFoundation\Request;
+ use Symfony\Component\Routing\Attribute\Route;
+@@ -27,7 +28,8 @@ class CancelOrderRoute extends AbstractCancelOrderRoute
+      */
+     public function __construct(
+         private readonly OrderService $orderService,
+-        private readonly EntityRepository $orderRepository
++        private readonly EntityRepository $orderRepository,
++        private readonly SystemConfigService $systemConfigService,
+     ) {
+     }
+ 
+@@ -39,6 +41,10 @@ class CancelOrderRoute extends AbstractCancelOrderRoute
+     #[Route(path: '/store-api/order/state/cancel', name: 'store-api.order.state.cancel', methods: ['POST'], defaults: ['_loginRequired' => true, '_loginRequiredAllowGuest' => true])]
+     public function cancel(Request $request, SalesChannelContext $context): CancelOrderRouteResponse
+     {
++        if (!$this->systemConfigService->getBool('core.cart.enableOrderRefunds', $context->getSalesChannelId())) {
++            throw OrderException::orderNotCancellable();
++        }
++
+         $orderId = $request->get('orderId', null);
+ 
+         if ($orderId === null) {
+diff --git a/src/Core/Content/Test/Flow/OrderActionTrait.php b/src/Core/Content/Test/Flow/OrderActionTrait.php
+index 5937cabb260..5820e77501f 100644
+--- a/src/Core/Content/Test/Flow/OrderActionTrait.php
++++ b/src/Core/Content/Test/Flow/OrderActionTrait.php
+@@ -22,6 +22,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
+ use Shopware\Core\Framework\Uuid\Uuid;
+ use Shopware\Core\PlatformRequest;
+ use Shopware\Core\System\CustomField\CustomFieldTypes;
++use Shopware\Core\System\SystemConfig\SystemConfigService;
+ use Shopware\Core\Test\Stub\Framework\IdsCollection;
+ use Shopware\Core\Test\TestDefaults;
+ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+@@ -157,6 +158,8 @@ trait OrderActionTrait
+ 
+     private function cancelOrder(): void
+     {
++        $this->getContainer()->get(SystemConfigService::class)->set('core.cart.enableOrderRefunds', true);
++
+         $this->browser
+             ->request(
+                 'POST',
+diff --git a/src/Storefront/Controller/AccountOrderController.php b/src/Storefront/Controller/AccountOrderController.php
+index 348eac2455b..f1b29a0564a 100644
+--- a/src/Storefront/Controller/AccountOrderController.php
++++ b/src/Storefront/Controller/AccountOrderController.php
+@@ -242,9 +242,7 @@ class AccountOrderController extends StorefrontController
+         $this->hook(new AccountEditOrderPageLoadedHook($page, $context));
+ 
+         if ($page->isPaymentChangeable() === false) {
+-            $refundsEnabled = $this->systemConfigService->get('core.cart.enableOrderRefunds');
+-
+-            if ($refundsEnabled) {
++            if ($this->systemConfigService->getBool('core.cart.enableOrderRefunds', $context->getSalesChannelId())) {
+                 $this->addFlash(self::DANGER, $this->trans('account.editOrderPaymentNotChangeableWithRefunds'));
+             } else {
+                 $this->addFlash(self::DANGER, $this->trans('account.editOrderPaymentNotChangeable'));

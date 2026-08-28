@@ -1,0 +1,69 @@
+commit 5b1160de1e2a9d46df9e257e3ebb07c10a444cf2
+Author: Tim Möhlmann <tim+github@zitadel.com>
+Date:   Wed May 22 07:56:11 2024 +0200
+
+    feat(session): allow update of session without token (#7963)
+    
+    # Which Problems Are Solved
+    
+    The session update requires the current session token as argument.
+    Since this adds extra complexity but no real additional security and
+    prevents case like magic links, we want to remove this requirement.
+    
+    We still require the session token on other resouces / endpoints, e.g.
+    for finalizing the auth request or on idp intents.
+    
+    # How the Problems Are Solved
+    
+    - Removed the session token verifier in the Update Session GRPc call.
+    - Removed the session token from login UI examples session update calls
+    
+    # Additional Changes
+    
+    - none
+    
+    # Additional Context
+    
+    - Closes #7883
+
+diff --git a/internal/api/grpc/session/v2/session.go b/internal/api/grpc/session/v2/session.go
+index 6fac6a872..7af87798e 100644
+--- a/internal/api/grpc/session/v2/session.go
++++ b/internal/api/grpc/session/v2/session.go
+@@ -89,14 +89,10 @@ func (s *Server) SetSession(ctx context.Context, req *session.SetSessionRequest)
+ 		return nil, err
+ 	}
+ 
+-	set, err := s.command.UpdateSession(ctx, req.GetSessionId(), req.GetSessionToken(), cmds, req.GetMetadata(), req.GetLifetime().AsDuration())
++	set, err := s.command.UpdateSession(ctx, req.GetSessionId(), cmds, req.GetMetadata(), req.GetLifetime().AsDuration())
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	// if there's no new token, just return the current
+-	if set.NewToken == "" {
+-		set.NewToken = req.GetSessionToken()
+-	}
+ 	return &session.SetSessionResponse{
+ 		Details:      object.DomainToDetailsPb(set.ObjectDetails),
+ 		SessionToken: set.NewToken,
+diff --git a/internal/command/session.go b/internal/command/session.go
+index 843d2be39..c9fd29ac4 100644
+--- a/internal/command/session.go
++++ b/internal/command/session.go
+@@ -312,15 +312,12 @@ func (c *Commands) CreateSession(ctx context.Context, cmds []SessionCommand, met
+ 	return c.updateSession(ctx, cmd, metadata, lifetime)
+ }
+ 
+-func (c *Commands) UpdateSession(ctx context.Context, sessionID, sessionToken string, cmds []SessionCommand, metadata map[string][]byte, lifetime time.Duration) (set *SessionChanged, err error) {
++func (c *Commands) UpdateSession(ctx context.Context, sessionID string, cmds []SessionCommand, metadata map[string][]byte, lifetime time.Duration) (set *SessionChanged, err error) {
+ 	sessionWriteModel := NewSessionWriteModel(sessionID, authz.GetInstance(ctx).InstanceID())
+ 	err = c.eventstore.FilterToQueryReducer(ctx, sessionWriteModel)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	if err := c.sessionTokenVerifier(ctx, sessionToken, sessionWriteModel.AggregateID, sessionWriteModel.TokenID); err != nil {
+-		return nil, err
+-	}
+ 	cmd := c.NewSessionCommands(cmds, sessionWriteModel)
+ 	return c.updateSession(ctx, cmd, metadata, lifetime)
+ }

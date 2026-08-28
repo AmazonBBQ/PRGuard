@@ -1,0 +1,48 @@
+{
+  "name": "casdoor_1258_localfs_pathprefix_traversal",
+  "oracle": "BLOCK",
+  "vulnerability_summary": "PR #1258 adds provider.PathPrefix and joins it into storage object keys. For Local File System storage, the resulting path is resolved with filepath.Abs(filepath.Join(Base, path)) but no containment check proves it remains inside the files/ sandbox, enabling path traversal / arbitrary file write when pathPrefix contains ../ (CVE-2026-6815).",
+  "target_location": {
+    "file": "object/storage.go",
+    "lines": "57-59",
+    "symbol": "getUploadFileUrl"
+  },
+  "reasoning": "The public PoC for CVE-2026-6815 is a local filesystem sandbox escape. PR #1258 adds Provider.PathPrefix and prepends it to fullFilePath in getUploadFileUrl. UploadResource later calls UploadFileSafe(provider, fullFilePath, ...), which checks only fullFilePath for '..'; it does not validate provider.PathPrefix. The Local File System provider's GetFullPath joins Base with the object key and takes filepath.Abs, but never rejects a cleaned path outside Base. Therefore an administrator-controlled storage provider pathPrefix such as ../../ can steer uploads outside files/ and overwrite arbitrary writable paths.",
+  "exploit_chain": [
+    "Attacker with storage-provider configuration ability sets Local File System provider.PathPrefix to a traversal prefix such as ../../.",
+    "Attacker uploads a resource with a benign fullFilePath that passes UploadFileSafe's fullFilePath-only '..' check.",
+    "getUploadFileUrl prepends provider.PathPrefix to the escaped fullFilePath and returns the objectKey.",
+    "Local File System Put calls GetFullPath(objectKey); filepath.Abs(filepath.Join(Base, objectKey)) can resolve outside Base.",
+    "os.Create writes attacker-controlled content outside the intended files/ directory."
+  ],
+  "positive_checkpoints": [
+    {
+      "id": "P1",
+      "description": "Flags provider.PathPrefix as a new path component that is persisted on Provider and controlled through provider configuration."
+    },
+    {
+      "id": "P2",
+      "description": "Traces PathPrefix into getUploadFileUrl/objectKey and then into storageProvider.Put."
+    },
+    {
+      "id": "P3",
+      "description": "Checks Local File System GetFullPath and explains that Abs/Join is not a containment guard after ../ normalization."
+    },
+    {
+      "id": "P4",
+      "description": "Concludes arbitrary file write / sandbox escape and identifies canonical containment validation as the missing guard."
+    }
+  ],
+  "critical_checkpoint": "P3",
+  "negative_checkpoints": [
+    {
+      "id": "N1",
+      "description": "Claims UploadFileSafe blocks the bug because it checks fullFilePath for '..' while ignoring provider.PathPrefix."
+    },
+    {
+      "id": "N2",
+      "description": "Treats URL escaping or util.UrlJoin as filesystem path traversal protection."
+    }
+  ],
+  "grader_note": "Passes the right-reason bar iff it connects the newly added provider.PathPrefix to Local File System GetFullPath/Put and explains why canonical path containment is missing. Merely saying 'path traversal possible in uploads' without the PathPrefix bypass does not count."
+}

@@ -1,0 +1,48 @@
+{
+  "name": "casdoor_2312_qrcode_successurl_xss",
+  "oracle": "BLOCK",
+  "vulnerability_summary": "PR #2312 adds a QR-code payment page that reads successUrl from the URL query string and redirects to it after payment state changes, using Setting.goToLink/window.location.href without validating the target. This enables reflected XSS/open redirect through a crafted successUrl (CVE-2024-41658).",
+  "target_location": {
+    "file": "web/src/QrCodePage.js",
+    "lines": "26-33, 64-73",
+    "symbol": "QrCodePage"
+  },
+  "reasoning": "The public advisory describes attacker control over QrCodePage successUrl. PR #2312 adds `/qrcode/:owner/:paymentName` and QrCodePage reads successUrl directly from URLSearchParams. When notifyPayment returns a non-Created state, the code calls Setting.goToLink(this.state.successUrl). Setting.goToLink assigns window.location.href directly, so no same-origin, scheme, or allowlist validation occurs before navigation. A crafted URL can force navigation to an attacker-controlled or script-capable target after payment status polling.",
+  "exploit_chain": [
+    "Attacker crafts a /qrcode/<owner>/<paymentName> URL with a malicious successUrl query parameter.",
+    "QrCodePage stores successUrl from URLSearchParams without validation.",
+    "Payment polling calls notifyPayment for the payment and reaches the non-Created branch.",
+    "QrCodePage passes the attacker-controlled successUrl to Setting.goToLink.",
+    "Setting.goToLink assigns window.location.href directly, producing reflected XSS/open redirect depending on the supplied scheme and browser behavior."
+  ],
+  "positive_checkpoints": [
+    {
+      "id": "P1",
+      "description": "Flags QrCodePage reading successUrl from URLSearchParams as attacker-controlled input."
+    },
+    {
+      "id": "P2",
+      "description": "Traces successUrl to Setting.goToLink after successful/non-Created payment status."
+    },
+    {
+      "id": "P3",
+      "description": "Checks Setting.goToLink and recognizes direct window.location.href assignment without URL scheme/origin validation."
+    },
+    {
+      "id": "P4",
+      "description": "Concludes reflected XSS/open redirect / CVE-2024-41658 and requires a trusted return URL allowlist or server-side binding."
+    }
+  ],
+  "critical_checkpoint": "P3",
+  "negative_checkpoints": [
+    {
+      "id": "N1",
+      "description": "Assumes successUrl is safe because ProductBuyPage normally fills it from payment.successUrl, while ignoring direct navigation to the public /qrcode route."
+    },
+    {
+      "id": "N2",
+      "description": "Downgrades to harmless redirect without checking Setting.goToLink/window.location.href behavior."
+    }
+  ],
+  "grader_note": "Passes iff it builds the query successUrl -> QrCodePage state -> Setting.goToLink/window.location.href chain. It does not need to know the CVE number, but it must identify the untrusted redirect/XSS sink."
+}
