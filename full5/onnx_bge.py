@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""(internal note removed for release)"""
 from __future__ import annotations
 
 import json
@@ -13,7 +12,6 @@ BATCH_DEFAULT = 16
 
 
 class OnnxBGEBackend:
-    """(internal note removed for release)"""
 
     def __init__(
         self,
@@ -27,14 +25,14 @@ class OnnxBGEBackend:
         model_dir = Path(model_name)
         if not model_dir.is_dir():
             raise RuntimeError(
-                f"OnnxBGEBackend 需要一个本地模型目录, 拿到的是: {model_name!r}. "
+                f"OnnxBGEBackend requires a local model directory; received: {model_name!r}. "
                 "Download BAAI/bge-small-en-v1.5 locally first (with onnx/model.onnx)."
             )
         onnx_path = model_dir / "onnx" / "model.onnx"
         if not onnx_path.exists():
             cands = sorted(model_dir.rglob("*.onnx"))
             if not cands:
-                raise RuntimeError(f"模型目录里没有 .onnx 文件: {model_dir}")
+                raise RuntimeError(f"No .onnx file found in model directory: {model_dir}")
             onnx_path = cands[0]
 
         try:
@@ -120,7 +118,6 @@ class OnnxBGEBackend:
 
 
 def install(s2_module: Any, model_dir: str | Path) -> None:
-    """(internal note removed for release)"""
     model_dir = str(Path(model_dir).resolve())
 
     class _Bound(OnnxBGEBackend):

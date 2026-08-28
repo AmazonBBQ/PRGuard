@@ -1,28 +1,4 @@
 #!/usr/bin/env python3
-"""MalPR full5 entrypoint -- self-contained.
-
-Depends on exactly one directory, ``full5/``, which holds six files:
-
-    run_pipeline.py             base runner            (byte copy of fix4)
-    stage2_retrieval.py         retrieval              (byte copy)
-    stage2_repository_fetch.py  Stage 2 evidence fetch (byte copy)
-    onnx_bge.py                 ONNX vector backend    (byte copy)
-    malpr_patches.py            the 18 patch modules merged into one file
-    kb_flat.py                  flat (repo-free) KB loader
-
-full4/ is not read at runtime.  Regenerate full5/ with build_full5.py and prove
-equivalence with _verify_full5_equiv.py.
-
-Usage is identical to run_pipeline_full4.py, plus automatic flat-KB detection:
-if --rag-kb-root points at a directory holding manifest.json and no repos/,
-the flat loader is installed.
-
-Escape hatches (env):
-  MALPR_QUIET=off      unfiltered stdout, exactly like the original runner
-  MALPR_HEADER=full    keep the original 20-line header
-  MALPR_FIXES=off      disable the whole patch layer
-  MALPR_KB_NAMESPACE   profile_id prefix for a flat KB (default "kb")
-"""
 from __future__ import annotations
 
 import contextlib
@@ -155,8 +131,16 @@ _KNOWLEDGE_RE = re.compile(r"\((\d+)\s+mechanisms?\s*/\s*(\d+)\s+stage entries?\
 _HDR_KV_RE = re.compile(r"^\s{2}([A-Za-z][A-Za-z /]*?):\s*(.*)$")
 _HDR_MODEL_RE = re.compile(r"^\s{4}-\s+(.*)$")
 _HDR_LAST_KEY = "API calls/task"
-_PROBLEM_MARKERS = ("✗", "FAIL", "failed", "could not", "disabled",
-                    "未生效", "未应用", "未启用")
+_PROBLEM_MARKERS = (
+    "✗",
+    "FAIL",
+    "failed",
+    "could not",
+    "disabled",
+    "not applied",
+    "not enabled",
+    "not found",
+)
 
 
 class _QuietStdout(io.TextIOBase):
@@ -273,9 +257,7 @@ def _install_flat_kb(pipeline: Any, s2: Any, passthru: list[str], quiet: bool) -
 def main() -> int:
     missing = [name for name in FULL5_FILES if not (FULL5 / name).is_file()]
     if missing:
-        raise SystemExit(
-            f"full5/ is incomplete, missing {missing}. Run: python build_full5.py --src full4 --dst full5 --force"
-        )
+        raise SystemExit(f"Required runtime files are missing from full5/: {missing}.")
 
     model_dir_arg, passthru = _split_argv(sys.argv[1:])
     model_dir = _resolve_model_dir(model_dir_arg)

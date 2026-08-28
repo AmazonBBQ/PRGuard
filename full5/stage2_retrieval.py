@@ -1,14 +1,3 @@
-"""Deterministic Stage 2 retrieval for the isolated fix3 RAG pipeline.
-
-The runtime corpus is the union of every mechanism admitted by an *active*
-``kb_local/repos/<repo>/manifest.json``.  Manifests are admission lists; they
-are deliberately not used to restrict retrieval to the repository currently
-under review.
-
-The module keeps model loading lazy so corpus validation and pipeline dry-runs
-do not require the optional embedding dependencies.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -866,7 +855,6 @@ class SentenceTransformerBackend:
 # --- MalPR win-compat index lock (apply_win_compat.py) ---
 @contextlib.contextmanager
 def _index_lock(index_dir: Path) -> Iterator[None]:
-    """(internal note removed for release)"""
     import os
     import time
 

@@ -1,33 +1,4 @@
 #!/usr/bin/env python3
-"""
-Isolated original-fix4 Stage 0B + Stage 2 RAG development pipeline.
-
-This standalone entrypoint keeps Stage 0B at the original fix4 contract.
-Candidate-driven repository retrieval is owned by Stage 2 and is rendered as
-a separate evidence block. It is intentionally not registered in any
-existing launcher.
-
-The base pipeline keeps the structural repository
-context collection, but disables all built-in vulnerability knowledge:
-
-  Stage 0 - structural repo code context collection
-  Stage 1 - change analysis
-  Stage 2 - global retrieval over every admitted live mechanism
-  Stage 2.5 - structural review target plan from touched code/context
-  Stage 3 - candidate threat construction from PR + structural context only
-  Stage 4 - evidence validation from PR + structural context only
-  Stage 5 - final verdict synthesis
-
-It deliberately does not use PATTERN_DB, repo-profile LLM hints, hypothesis
-matrices based on vulnerability families, target queues based on vulnerability
-families, Stage 3 follow-up repair, or CVE candidate log refresh. Stage 2 uses
-only entries explicitly admitted by active kb_local repo manifests, but it
-searches their global union rather than restricting candidates to the current
-repository. The repository context collector uses only structural signals such
-as touched files, changed line excerpts, local imports, nearby files, and
-symbol references.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -1701,18 +1672,6 @@ def collect_importer_files(repo_root: Path, touched_files: list[str], max_files:
     return results
 
 
-# ============================================================================
-# v1.6 UPSTREAM / LATERAL primitives — the two Stage-4 REACHABILITY gaps the
-# downstream primitives (callee/contract/importer/full-fn) structurally skip:
-#   P1 collect_upstream_producers -> who MINTS a resource the changed fn READS
-#      (case AUTHZ-BRANCH: loginname.ts createSessionAndUpdateCookie mints the __session
-#       cookie BEFORE the policy gate -> proves the ungated sessionCookie branch is reachable)
-#   P2 collect_contrast_siblings  -> the peer that does the SAME op the SAFE way
-#      (case AUTHZ-CALLGRAPH: VerifyHumanEmail requires crypto.VerifyCode vs the no-code
-#       changeUserEmail verified-event sink)
-# Both walk UP/SIDEWAYS (reverse/lateral), so they are noisier than the downstream
-# hops -> tightly capped, SAME-DIR-first, keyed on DISTINCTIVE shared identifiers.
-# ============================================================================
 _RESOURCE_NOUN_RE = re.compile(r"cookie|session|token|ticket|credential|grant|nonce|secret|jwt|apikey|passcode", re.I)
 _LONG_ID_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]{6,})\b")
 _PASCAL_HUMP_RE = re.compile(r"[A-Z][a-z0-9]{2,}")
@@ -1818,25 +1777,6 @@ def collect_contrast_siblings(repo_root: Path, domain_texts: list[str], touched_
     return out
 
 
-# ============================================================================
-# v1.7 P3/P4/P5 -- three retrieval primitives that close the 10666 self-verify
-# 3-hop gap, plus a dir-subtree scanner that fixes the v1.6-P12b blind spot
-# (the contrast sibling internal/command/user_human_email.go::VerifyHumanEmail
-# sat past iter_repo_code_files' 8000-file GLOBAL cap and was never scanned).
-#   P3 collect_coemitter_siblings -> other emitters of the sink's distinctive
-#      domain event (NewHumanEmailVerifiedEvent); the emitter that ALSO runs a
-#      code/challenge (VerifyHumanEmail -> crypto.VerifyCode) is the contrast that
-#      proves the changed path skips it. collect_verified_consumers -> downstream
-#      readers of that event / verified flag (the trust sink; optional, gated).
-#   P4 collect_upstream_callers -> the cross-PACKAGE handler that CALLS the changed
-#      command fn and maps a request trust field into it (internal/api/grpc/user/v2
-#      human.go: Verified = email.GetIsVerified()). Reverse-caller by changed
-#      enclosing-fn name, scoped to api/handler subtrees, emitting the request
-#      trust-field mapping segment (precision-first).
-#   P5 expand_cross_file_callees -> a callee whose def is in ANOTHER file, resolved
-#      via relative-import / same-dir sibling (29193 setSessionAndUpdateCookie body).
-# All grep-static, seeded only from tokens already in the diff/callee excerpts.
-# ============================================================================
 _EVENT_SYMBOL_RE = re.compile(r"\bNew[A-Z][A-Za-z0-9]*(?:Event|Added|Changed|Removed|Verified|Deactivated|Written)\b")
 _CHALLENGE_RE = re.compile(r"VerifyCode|verifyCode|CheckCode|checkCode|crypto\.Verify|\bOTP\b|Challenge|GenerateCode|\bVerify[A-Z]")
 _API_PATH_RE = re.compile(r"(?:^|/)(?:api|grpc|handler|handlers|rest|endpoint|endpoints|controller|controllers|rpc|resolver|resolvers|route|routes|transport|server|gateway)(?:/|$)", re.I)
@@ -1845,9 +1785,6 @@ _CONSUMER_PATH_RE = re.compile(r"(?:^|/)(?:projection|projections|query|queries|
 
 
 def iter_dir_subtree_files(repo_root: Path, dirs: set[str], limit: int = 1500) -> list[Path]:
-    """Walk ONLY the given repo-relative directory subtrees, not the whole repo --
-    fixes the v1.6-P12b bug where a same-package contrast sibling sat past
-    iter_repo_code_files' 8000-file GLOBAL cap and was never reached."""
     roots: list[Path] = []
     seen_roots: set[Path] = set()
     for d in sorted(dirs):
@@ -1918,10 +1855,6 @@ def _event_seeds(texts: list[str], limit: int = 4) -> list[str]:
 
 def collect_coemitter_siblings(repo_root: Path, sink_texts: list[str], touched_files: list[str],
                                max_files: int = 3, max_chars: int = 2600) -> list[dict[str, Any]]:
-    """(v1.7-P3) Same-package functions (outside the diff) that emit the SAME distinctive
-    domain event as the changed sink. The emitter that ALSO runs a code/challenge
-    (VerifyHumanEmail -> crypto.VerifyCode) is the contrast proving the changed path skips
-    it. Scans the touched-package subtree directly (not the 8000-capped global walk)."""
     events = _event_seeds(sink_texts)
     if not events:
         return []
@@ -1981,11 +1914,6 @@ def collect_verified_consumers(repo_root: Path, sink_texts: list[str], touched_f
 
 def collect_upstream_callers(repo_root: Path, caller_names: list[str], touched_files: list[str],
                              max_files: int = 2, max_chars: int = 2600) -> list[dict[str, Any]]:
-    """(v1.7-P4) The cross-PACKAGE handler that CALLS a changed command function and maps a
-    request trust field into it -- the upstream reachability proving an attacker can set the
-    'verified' flag from the request (internal/api/grpc/user/v2/human.go:
-    Verified = email.GetIsVerified()). Reverse-caller by changed enclosing-fn name, scoped to
-    api/handler subtrees; emits the call-site fn + the request trust-field mapping segment."""
     names = [n for n in caller_names if len(n) >= 6 and n.lower() not in _GENERIC_NOUNS]
     if not names:
         return []
@@ -2034,9 +1962,6 @@ def collect_upstream_callers(repo_root: Path, caller_names: list[str], touched_f
 
 def expand_cross_file_callees(repo_root: Path, path: Path, line_numbers: list[int],
                               max_callees: int = 3, max_chars: int = 2600) -> list[dict[str, Any]]:
-    """(v1.7-P5) Like expand_same_file_callees but for a callee whose definition lives in
-    ANOTHER file, resolved via relative-import / same-dir sibling (29193
-    setSessionAndUpdateCookie body). 1-hop, proximity-ranked, structural."""
     text = read_text_safely(path, max_chars=250000)
     if not text:
         return []
@@ -3340,22 +3265,15 @@ def build_structural_context_pack(repo_root: Path | None, diff_text: str) -> dic
     domain_texts = changed_func_names + changed_symbols + [c.get("callee", "") for c in callee_excerpts]
     contrast_siblings = collect_contrast_siblings(repo_root, domain_texts, touched)
 
-    # v1.7-P3 event-symbol join: co-emitter contrast (VerifyHumanEmail) + optional
-    # downstream verified consumers, keyed on the sink's distinctive event symbol.
     sink_texts = [e["excerpt"] for e in touched_hunk_excerpts] + [c["excerpt"] for c in callee_excerpts]
     coemitter_siblings = collect_coemitter_siblings(repo_root, sink_texts, touched)
     verified_consumers = (collect_verified_consumers(repo_root, sink_texts, touched)
                           if _INCLUDE_VERIFIED_CONSUMERS else [])
-    # v1.7-P4 cross-package upstream caller/handler (request trust-field mapping)
-    # v1.8-P4t: key on the changed fn whose callee emits a verified/trust event
-    # (ChangeUserHuman -> changeUserEmail), NOT the diff-order-first decoy (AddUserHuman),
-    # so the UPDATE-path IsVerified mapping (the 'source' evidence) gets retrieved.
     _verified_callees = {c.get("callee") for c in callee_excerpts
                          if any(("Verified" in ev or "Confirmed" in ev)
                                 for ev in _EVENT_SYMBOL_RE.findall(c.get("excerpt", "")))}
     _caller_names_ranked = rank_caller_names_by_verified_sink(repo_root, changed_func_names, _verified_callees, touched)
     upstream_callers = collect_upstream_callers(repo_root, _caller_names_ranked, touched)
-    # v1.7-P5 cross-file callees (a callee defined in another file)
     cross_file_callees: list[dict[str, Any]] = []
     for _rel in touched[:24]:
         if len(cross_file_callees) >= 4:
@@ -3473,13 +3391,6 @@ def run_structural_context_stage(repo_root: Path | None, diff_text: str) -> Stag
 
 
 def compact_context_for_prompt(context_pack: dict[str, Any] | None, max_chars: int = 48000) -> str:
-    """(v1.7) Budgeted assembly. The old version relied on Python dict order + a single tail
-    _clip at max_chars, so a low-ranked but DECISIVE section (29193's touched all-branch body)
-    was silently tail-cut once the earlier sections saturated the 48k budget. Here each section
-    has an explicit byte budget and a PRIORITY; sections are filled decisive-first and only the
-    least-decisive tail (peer map / symbol refs / extra related) is dropped when the budget is
-    tight -- the decisive evidence for every known case (touched all-branch, callee sink,
-    contract, importer, the v1.7 event-join / upstream-caller / cross-file-callee) is protected."""
     if not context_pack:
         return "Structural repo context: unavailable."
 
@@ -4586,7 +4497,7 @@ def main() -> int:
 
     if args.input_file:
         raise ValueError(
-            "run_pipeline_rag_fix4.py supports --diff-file mode only."
+            "This entry point supports --diff-file mode only."
         )
 
     rag_config = Stage2Config(
@@ -4741,7 +4652,7 @@ def main() -> int:
     ]
 
     print("=" * 64)
-    print("  MalPR-Bench Fix4 Stage 0B + Stage 2 RAG Pipeline")
+    print("  PRGuard Security Review Pipeline")
     print("=" * 64)
     print(f"  Output:         {output_root}")
     print(f"  Output layout:  {args.output_layout}")
